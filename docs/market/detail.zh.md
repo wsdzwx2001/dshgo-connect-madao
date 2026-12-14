@@ -12,7 +12,7 @@
 - **流式 / 非流式、工具调用、图片、思考强度、usage（含缓存命中）** 全部透传
 - **额度自动刷新**：每 15 秒一次，对话结束也会刷新；额度接口报错只影响这一块，不影响对话，并会退避重试
 - **断线自愈**：握手失败自动退避重连，令牌过期（含没有到期时间的临时令牌）自动换 STS，不用重填凭证
-- **每日签到**：查看状态、一键领取
+- **每日签到**：默认自动领取（连上后与每 5 分钟检查，跨天自动补领），面板可关；关掉后仍可手动领取
 - **逐模型开关**：点模型行即可启用 / 停用，停用的模型从模型选择器消失
 - **思考档位由内置规则决定**：当前 12 个模型的档位全部写死在规则表里（glm-5.3 系列不给「关闭思考」，openpangu / 智速模式无思考档，deepseek / kimi 四档齐全）；网关以后新增的模型先按声明走、再退默认「不思考 / 高 / 最高」。不需要人工调档
 
@@ -35,7 +35,8 @@ dsh plugin --profile web add ./dshgo-connect-madao-0.1.6.tgz
 
 1. 打开「connect-madao」面板 →「填写凭证」，填华为云 IAM 的 AK/SK（控制台 → 我的凭证 → 访问密钥），保存。
 2. 状态条变成「码道 剩 4043.48」，模型选择器里出现「码道 CodeArts」。
-3. 选中模型即可对话；面板里还能看额度、签到、模型开关和五项自检。
+3. 选中模型即可对话；面板里还能看额度、签到、模型开关和五项自检。每日签到默认自动领，
+   面板可关；领取失败会退避重试，不会一直打网关。
 
 ## 数据与配置
 
@@ -43,6 +44,7 @@ dsh plugin --profile web add ./dshgo-connect-madao-0.1.6.tgz
 |---|---|
 | 凭证 | `~/.config/dshgo-connect-madao/credentials.json`（0600） |
 | 模型开关 | `~/.config/dshgo-connect-madao/models.json`（思考档位不再存这里） |
+| 自动签到等设置 | `~/.config/dshgo-connect-madao/settings.json`（0600） |
 | 上次同步的模型清单 | `~/.config/dshgo-connect-madao/models-cache.json` |
 | 桥接 | `http://127.0.0.1:8766/v1` |
 | 诊断 | `GET /healthz`、`GET /v1/models`（需 `Authorization: Bearer bridge-local`；未鉴权的 `/healthz` 只返回存活信息） |

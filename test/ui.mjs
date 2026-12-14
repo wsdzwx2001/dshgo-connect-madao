@@ -68,7 +68,8 @@ const fakeCtx = {
 }
 
 const { apply } = await import('../lib/index.js')
-const { bridge } = apply(fakeCtx, { port: 8796, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 250 })
+// 这一套专测手动签到与面板交互，自动签到关掉以免抢在测试前面领掉；自动签到由 auto-checkin.mjs 覆盖。
+const { bridge } = apply(fakeCtx, { port: 8796, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 250, autoCheckin: false })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 // 面板慢动作返回 { pending, result }；这里按宿主的行为把 result 跑完。
 const runAction = async (pendingOrPromise) => {
@@ -95,6 +96,7 @@ try {
   // 主面板不再放凭证表单（表单在「码道凭证」页），只留入口按钮
   const mainView = JSON.stringify(panel.view({}, { locale: 'zh-CN' }))
   assert.ok(!mainView.includes('"form"'), '主面板不应再有凭证表单')
+  assert.ok(mainView.includes('自动签到') && mainView.includes('"autoCheckin"'), '主面板应有自动签到开关')
   const credsView = JSON.stringify(credsPanel.view({}, { locale: 'zh-CN' }))
   assert.ok(credsView.includes('"maxLength":128') && credsView.includes('"maxLength":256'), '凭证页保留长度提示')
 
@@ -199,6 +201,20 @@ try {
   emitStrip()
   assert.equal(emitted.text, '码道 剩 380', '签完应回到额度')
   assert.equal(emitted.tone, 'good')
+
+  // 自动签到开关：面板切换要落盘（本套用例显式关掉，默认值由 auto-checkin.mjs 覆盖）
+  assert.equal((await snapshot()).autoCheckin, '已关闭')
+  let tr2 = await panel.actions.autoCheckin()
+  assert.match(tr2.toast, /已开启/)
+  assert.equal(bridge.state.autoCheckin, true)
+  const settingsPath = `${FAKE_HOME}/.config/dshgo-connect-madao/settings.json`
+  assert.equal(JSON.parse(readFileSync(settingsPath, 'utf8')).autoCheckin, true)
+  assert.equal((await snapshot()).autoCheckin, '已开启')
+  tr2 = await panel.actions.autoCheckin()
+  assert.match(tr2.toast, /已关闭/)
+  assert.equal(JSON.parse(readFileSync(settingsPath, 'utf8')).autoCheckin, false)
+  assert.equal(bridge.state.autoCheckin, false)
+  console.log('自动签到开关：面板切换 + settings.json 落盘')
 
   // 关思考被网关拒绝：自动去掉 off 档并用默认思考重发
   const off = await fetch('http://127.0.0.1:8796/v1/chat/completions', {

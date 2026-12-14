@@ -29,6 +29,8 @@ export function startMock(port = 8790) {
     // 以下给回归测试用：自定义“关不掉思考”的报错、先吐内容再报错、工具续传帧不带 index、福利接口故障
     rejectNoneWith: null, errorAfterContent: false, toolNoIndex: false, failDelivery: false,
     crlfSse: false, failHeartbeat: false,
+    // 让下一次（或连续 N 次）领取失败，验证自动签到的退避与恢复
+    claimFailures: 0,
     // 让下一次对话先回 401（模拟临时令牌已过期），验证桥接会换 STS 后重试
     auth401Once: false,
   }
@@ -116,6 +118,11 @@ export function startMock(port = 8790) {
       return res.end(JSON.stringify({ code: 0, data: { items: control.checkinStatus ? items.map((x) => (x.campaignId === 34 ? { ...x, status: control.checkinStatus } : x)) : items } }))
     }
     if (url.pathname === '/v1/ops/claim') {
+      if (control.claimFailures > 0) {
+        control.claimFailures--
+        res.writeHead(500, { 'content-type': 'application/json' })
+        return res.end('{"error":"claim down"}')
+      }
       const body = JSON.parse(raw.toString())
       const item = welfare.items.find((x) => x.campaignId === body.campaignId)
       if (!item || !item.claimable) {
@@ -236,9 +243,23 @@ export function startMock(port = 8790) {
     res.end('{}')
   })
   return new Promise((resolve) =>
-    server.listen(port, '127.0.0.1', () => resolve({ server, seen, welfare, control, close: () => new Promise((r) => {
-      server.close(() => r())
-      server.closeAllConnections?.()
-    }) })),
+    server.listen(port, '127.0.0.1', () => resolve({
+      server,
+      seen,
+      welfare,
+      control,
+      // 把每日签到重置成「今日可领」，方便同一个 mock 反复验证跨天 / 重试。
+      resetCheckin: () => {
+        const item = welfare.items.find((x) => x.campaignId === 34)
+        if (item) {
+          item.claimable = true
+          item.status = 'ELIGIBLE'
+        }
+      },
+      close: () => new Promise((r) => {
+        server.close(() => r())
+        server.closeAllConnections?.()
+      }),
+    })),
   )
 }
