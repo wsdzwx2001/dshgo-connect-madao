@@ -178,6 +178,8 @@ try {
   assert.deepEqual(JSON.parse(readFileSync(`${FAKE_HOME}/.config/dshgo-connect-madao/models.json`, 'utf8')).disabled, ['mock-fast'])
   rows = viewNow().children.at(-1).items
   assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).trailing, '已停用')
+  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).tone, 'warn', '已停用应使用橙色语义警告色')
+  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-pro')).tone, 'good')
   assert.match(await (async () => (await act('mock-pro')()).toast)(), /至少留一个/)
   tr = await act('mock-fast')()
   assert.match(tr.toast, /已启用 Mock-Fast/)
