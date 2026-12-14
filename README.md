@@ -1,7 +1,7 @@
 # dshgo-connect-madao
 
 把华为云**码道（CodeArts Agent）**接进 dsh-go：本机 OpenAI 兼容桥 + 原生状态条 / 面板。
-需要 DSH 0.2.x（≥ 0.2.1-rc.2）。
+需要 DSH 0.2.x / 0.3.x（≥ 0.2.1-rc.2，< 0.4.0）。
 
 ## 安装
 

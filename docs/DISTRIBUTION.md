@@ -139,7 +139,8 @@ console.log(out.plugins.map((p) => [p.name, p.versions.map((v) => v.version)]));
 ## 5. 版本与兼容
 
 - 版本号：`package.json` 的 `version`、git tag、npm 版本、索引条目四者必须一致。
-- 兼容范围：`engines.dsh: ">=0.2.1-rc.2 <0.3.0-0"`，低于它时市场会提示不兼容。
+- 兼容范围：`engines.dsh: ">=0.2.1-rc.2 <0.4.0-0"`（0.2.x / 0.3.x），
+  低于或高于它时市场会提示不兼容。
 - App 版本：原生面板依赖 dsh-go 原生插件协议 v1（状态条 / 面板 / 视图 v2）。
 - Release 附件：默认不附 tgz；npm 是唯一权威来源。
 - 卸载/回滚：`dsh plugin --profile web add dshgo-connect-madao@0.1.4` 可回到旧版本；
