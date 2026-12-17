@@ -165,14 +165,16 @@ try {
   assert.ok(rows.every((r) => r.tone === 'warn'), '已停用应使用橙色语义警告色')
   const act = (id) => panel.actions[`model:${id}`]
   const modelPrefsPath = `${FAKE_HOME}/.config/dshgo-connect-madao/models.json`
-  const EXPECTED_EFFORTS = { off: 'none', low: 'low', high: 'high', max: 'max' }
+  // 模拟网关实时声明的档位：mock-fast 低/高/最高，mock-pro 高/最高（不补 off）
+  const EFFORTS_FAST = { low: 'low', high: 'high', max: 'max' }
+  const EFFORTS_PRO = { high: 'high', max: 'max' }
 
-  // 启用 mock-fast：provider 只出现这一个模型，档位统一四档
+  // 启用 mock-fast：provider 只出现这一个模型，档位按网关声明
   let tr = await act('mock-fast')()
   assert.match(tr.toast, /已启用 Mock-Fast/)
   await wait(700)
   assert.equal(edits.at(-1).providers['madao-go'].models.length, 1)
-  assert.deepEqual(edits.at(-1).providers['madao-go'].models[0].reasoningEfforts, EXPECTED_EFFORTS)
+  assert.deepEqual(edits.at(-1).providers['madao-go'].models[0].reasoningEfforts, EFFORTS_FAST)
   assert.deepEqual(JSON.parse(readFileSync(modelPrefsPath, 'utf8')), { enabled: ['mock-fast'] })
   rows = viewNow().children.at(-1).items
   assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).trailing, '已启用')
@@ -184,7 +186,7 @@ try {
   assert.match(tr.toast, /已启用 Mock-Pro/)
   await wait(700)
   assert.equal(edits.at(-1).providers['madao-go'].models.length, 2)
-  assert.deepEqual(edits.at(-1).providers['madao-go'].models.map((m) => m.reasoningEfforts), [EXPECTED_EFFORTS, EXPECTED_EFFORTS])
+  assert.deepEqual(edits.at(-1).providers['madao-go'].models.map((m) => m.reasoningEfforts), [EFFORTS_FAST, EFFORTS_PRO])
   const providers = edits.at(-1).providers
   assert.equal(providers['custom-x'].displayName, '自定义')
   assert.equal(providers['madao-go'].baseURL, 'http://127.0.0.1:8796/v1')
@@ -252,9 +254,9 @@ try {
   assert.ok(bridge.state.noOff.has('mock-fast'), '本次运行内应记住该模型关不掉思考')
   await wait(700)
   const profileModels = edits.at(-1).providers['madao-go'].models
-  // 档位统一四档，不因为运行时"学到的"结果改 provider
-  assert.deepEqual(profileModels.find((m) => m.id === 'mock-pro')?.reasoningEfforts, EXPECTED_EFFORTS)
-  assert.deepEqual(profileModels.find((m) => m.id === 'mock-fast')?.reasoningEfforts, EXPECTED_EFFORTS, '所有模型统一四档')
+  // 档位按网关声明，不因为运行时"学到的"结果改 provider
+  assert.deepEqual(profileModels.find((m) => m.id === 'mock-pro')?.reasoningEfforts, EFFORTS_PRO)
+  assert.deepEqual(profileModels.find((m) => m.id === 'mock-fast')?.reasoningEfforts, EFFORTS_FAST, '按网关声明的档位')
   // 已知关不掉之后，同一次运行里不再发 none 去撞网关：上游只该收到 1 次
   mock.seen.length = 0
   const offAgain = await fetch('http://127.0.0.1:8796/v1/chat/completions', {

@@ -1,5 +1,5 @@
 // 真实网关冒烟（只读）：验证凭证 → 密钥协商 → 模型清单 → 额度 → 签到，并列出每个模型
-// 实际会写进 provider 的思考档位（所有模型统一四档）。**不发对话、不花额度**，用备用端口，不碰正在跑的桥。
+// 实际会写进 provider 的思考档位（按网关实时声明）。**不发对话、不花额度**，用备用端口，不碰正在跑的桥。
 //
 //   node test/smoke-real.mjs                  # 用 ~/.config 或 MADAO_* 环境变量里的凭证
 //   MADAO_SMOKE_PORT=8767 node test/smoke-real.mjs
@@ -46,11 +46,13 @@ async function run() {
   console.log(`心跳失败 ${status.heartbeatFailures} · 自检 ${test.ok ? '通过' : '失败'}${test.warn ? '（软步骤有异常）' : ''}`)
   console.log(`自检步骤：${steps}`)
   console.log('')
-  console.log('模型'.padEnd(26) + '上下文'.padEnd(12) + '输出上限'.padEnd(10) + '图片'.padEnd(6) + '统一档位')
+  console.log('模型'.padEnd(26) + '上下文'.padEnd(12) + '输出上限'.padEnd(10) + '图片'.padEnd(6) + '网关声明'.padEnd(22) + '最终档位')
   for (const m of bridge.state.models) {
-    console.log(`${m.id.padEnd(26)}${String(m.context).padEnd(12)}${String(m.maxOutput).padEnd(10)}${(m.images ? '是' : '否').padEnd(6)}${JSON.stringify(effortsFor())}`)
+    console.log(
+      `${m.id.padEnd(26)}${String(m.context).padEnd(12)}${String(m.maxOutput).padEnd(10)}${(m.images ? '是' : '否').padEnd(6)}${JSON.stringify(m.strengths).padEnd(22)}${JSON.stringify(effortsFor(m.strengths))}`,
+    )
   }
-  console.log(`档位说明：${describeEfforts()}（所有模型一致）`)
+  console.log(`档位说明示例：${describeEfforts(bridge.state.models[0]?.strengths)}（按各模型网关声明）`)
   console.log('')
   if (code === 0) console.log('✅ 真实网关只读冒烟通过（未发对话、未花额度）')
   return code

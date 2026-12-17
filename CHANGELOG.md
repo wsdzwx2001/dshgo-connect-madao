@@ -5,15 +5,19 @@
 **不再内置模型与档位预设（不兼容变化）**
 
 - 删除内置 12 个模型的兜底清单和按模型写死的思考档位规则表；模型清单、上下文窗口、
-  输出上限、图片能力、倍率全部从网关 `/v1/model/builtin` 拉取，不再调用 `thinking-variants`
+  输出上限、图片能力、倍率全部从网关 `/v1/model/builtin` 拉取，思考档位全部从
+  `/v1/model/thinking-variants` 实时声明拉取
 - 拉到的模型**默认全部关闭**：`models.json` 改为 `enabled` 白名单（默认空），需要用户在面板里
   手动启用；全部停用时从 profile 中移除 `madao-go` provider。旧 `disabled` / `noOff` 字段不再读取，
   保存时清理
-- 思考档位统一为「不思考 / 低 / 高 / 最高」（`off` / `low` / `high` / `max`），所有模型一致
-- `max_tokens` 不再按 32768 全局截断：按拉取到的模型上限收敛，只有缺少 `max_tokens` 时才用 32768 兜底
+- 思考档位完全按网关声明：声明非空就按声明给档位（不额外补 `off`），声明为空数组就按
+  「无思考档」处理（`reasoningEfforts: false`）；声明拉取失败时同步失败并保留旧清单，
+  某个模型缺声明或缺少必要参数时跳过，不内置任何默认档位
+- `max_tokens` 直接采用拉取值，不再有 32768 兜底；缺 `max_tokens` 的模型跳过
 - 没有缓存又还没拉取时模型列表为空，不再显示内置模型；面板来源显示「未拉取」
-- 测试同步：`efforts` 改为统一四档，`ui` / `bootstrap` / `security` / `fixes` / `smoke-real`
-  改为校验拉取模型、默认关闭、provider 增删和四档档位；`npm test` 七套通过
+- 测试同步：`efforts` 改为按声明生成档位并覆盖空数组 / 非法值 / `off`；`ui` / `bootstrap` /
+  `security` / `fixes` / `smoke-real` 增加声明拉取失败、缺声明跳过、默认关闭、provider 增删校验；
+  `npm test` 七套通过
 
 ## 0.3.3 — 2026-12-14
 

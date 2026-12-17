@@ -65,10 +65,10 @@ try {
   assert.ok(edits.length > 0, 'HMR 结束后应自动补写 provider（不依赖 strip）')
   const profile = edits.at(-1).providers['madao-go']
   assert.equal(profile.models.length, 2)
-  // 所有模型统一四档：不思考 / 低 / 高 / 最高
-  assert.deepEqual(profile.models.find((m) => m.id === 'mock-pro').reasoningEfforts, { off: 'none', low: 'low', high: 'high', max: 'max' })
-  assert.deepEqual(profile.models.find((m) => m.id === 'mock-fast').reasoningEfforts, { off: 'none', low: 'low', high: 'high', max: 'max' })
-  console.log('\n✅ 启动迁移回归通过：HMR 中跳过；HMR 结束后自动补写，档位统一四档')
+  // 档位按网关实时声明：mock-fast 低/高/最高，mock-pro 高/最高
+  assert.deepEqual(profile.models.find((m) => m.id === 'mock-pro').reasoningEfforts, { high: 'high', max: 'max' })
+  assert.deepEqual(profile.models.find((m) => m.id === 'mock-fast').reasoningEfforts, { low: 'low', high: 'high', max: 'max' })
+  console.log('\n✅ 启动迁移回归通过：HMR 中跳过；HMR 结束后自动补写，档位按网关声明')
 } finally {
   for (const dispose of disposers) {
     try {

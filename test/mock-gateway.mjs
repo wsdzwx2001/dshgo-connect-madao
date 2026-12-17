@@ -25,7 +25,7 @@ export function startMock(port = 8790) {
   // 测试可控：模拟网关 503、以及“所有模型都被停用”的空清单。
   const control = {
     failModels: false, disableAll: false, slowChatMs: 0, chatClosed: 0, acceptNoneButThink: false,
-    badModels: false, badStrengths: false, noCheckin: false, checkinStatus: null,
+    badModels: false, badStrengths: false, failVariants: false, omitVariantFor: null, noCheckin: false, checkinStatus: null,
     // 以下给回归测试用：自定义“关不掉思考”的报错、先吐内容再报错、工具续传帧不带 index、福利接口故障
     rejectNoneWith: null, errorAfterContent: false, toolNoIndex: false, failDelivery: false,
     crlfSse: false, failHeartbeat: false,
@@ -87,14 +87,30 @@ export function startMock(port = 8790) {
           builtinModels: [
             { model_id: 'mock-fast', model_name: 'Mock-Fast', context_window: 202752, max_tokens: 65536, supports_images: true, enable: !control.disableAll, credit: [{ ratio_display: '0.1x' }] },
             { model_id: 'mock-pro', model_name: 'Mock-Pro', context_window: 1048576, max_tokens: 32768, supports_images: false, enable: !control.disableAll, credit: [{ ratio_display: '1.0x' }] },
-            ...(control.badModels ? [{ model_id: 'mock-bad-context', model_name: 'Bad', context_window: null, max_tokens: 0, enable: true }] : []),
+            ...(control.badModels
+              ? [
+                  { model_id: 'mock-bad-context', model_name: 'Bad', context_window: null, max_tokens: 0, enable: true },
+                  { model_id: 'mock-bad-max', model_name: 'BadMax', context_window: 1024, max_tokens: 0, enable: true },
+                ]
+              : []),
           ],
         }),
       )
     }
     if (url.pathname === '/v1/model/thinking-variants') {
+      if (control.failVariants) {
+        res.writeHead(503, { 'content-type': 'application/json' })
+        return res.end('{"error":"thinking variants unavailable"}')
+      }
+      const body = JSON.parse(raw.toString())
+      const variants = {}
+      for (const name of body.model_names ?? []) {
+        if (name === control.omitVariantFor) continue
+        if (name === 'mock-fast') variants[name] = { strengths: ['low', 'high', 'max'], default_strength: 'high' }
+        else if (name === 'mock-pro') variants[name] = { strengths: control.badStrengths ? ['high', 'bogus', 42] : ['high', 'max'], default_strength: 'high' }
+      }
       res.writeHead(200, { 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ variants: { 'mock-pro': { strengths: control.badStrengths ? ['high', 'bogus', 42] : ['high', 'max'], default_strength: 'high' } } }))
+      return res.end(JSON.stringify({ variants }))
     }
     if (url.pathname === '/snap-manager/v1/statistics/plugin') {
       res.writeHead(200, { 'content-type': 'application/json' })

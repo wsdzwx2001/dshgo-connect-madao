@@ -84,15 +84,34 @@ try {
   r = await fetch(url('/v1/chat/completions'), { method: 'OPTIONS', headers: { origin: 'https://evil.example' } })
   assert.equal(r.status, 403)
 
-  // 7. 缺 context 的模型跳过；模型信息完全来自拉取，不再带预置档位数据
+  // 7. 缺 context / max_tokens 的模型跳过；档位按网关声明（非法值过滤）
   mock.control.badModels = true
   mock.control.badStrengths = true
   const cleaned = await bridge.syncModels()
   assert.equal(cleaned.ok, true)
   assert.equal(bridge.state.models.some((m) => m.id === 'mock-bad-context'), false, '缺 context 的模型应被跳过')
-  assert.equal('strengths' in bridge.state.models.find((m) => m.id === 'mock-pro'), false, '不应再保存预置档位字段')
+  assert.equal(bridge.state.models.some((m) => m.id === 'mock-bad-max'), false, '缺 max_tokens 的模型应被跳过')
+  assert.deepEqual(bridge.state.models.find((m) => m.id === 'mock-pro')?.strengths, ['high'], '非法档位声明应被过滤')
   mock.control.badModels = false
   mock.control.badStrengths = false
+
+  // 7b. 思考档位声明拉取失败：不猜默认值，同步失败并保留旧清单
+  const beforeVariantsFail = bridge.state.models.map((m) => m.id)
+  mock.control.failVariants = true
+  const failedVariants = await bridge.syncModels()
+  assert.equal(failedVariants.ok, false)
+  assert.match(String(failedVariants.error), /思考档位声明拉取失败/)
+  assert.deepEqual(bridge.state.models.map((m) => m.id), beforeVariantsFail, '拉取失败应保留旧清单')
+  mock.control.failVariants = false
+
+  // 7c. 某个模型没有档位声明：跳过它，不补默认档位
+  mock.control.omitVariantFor = 'mock-pro'
+  const partial = await bridge.syncModels()
+  assert.equal(partial.ok, true)
+  assert.equal(bridge.state.models.some((m) => m.id === 'mock-pro'), false, '缺档位声明的模型应被跳过')
+  assert.ok(bridge.state.models.some((m) => m.id === 'mock-fast'), '有完整声明的模型应保留')
+  mock.control.omitVariantFor = null
+  assert.equal((await bridge.syncModels()).ok, true)
 
   // 8. messages 结构错误应是 400，而不是 500
   r = await fetch(url('/v1/chat/completions'), {

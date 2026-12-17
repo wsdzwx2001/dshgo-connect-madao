@@ -409,7 +409,7 @@ try {
     console.log('· 临时令牌过期：自动换 STS')
   }
 
-  // ── 18. 旧缓存里的档位字段不再使用（档位统一由默认四档给出）──
+  // ── 18. 旧缓存里的档位声明保留并过滤非法值；不补默认档位 ──
   {
     msync: {
       const cachePath = `${HOME}/.config/dshgo-connect-madao/models-cache.json`
@@ -417,10 +417,10 @@ try {
       writeFileSync(cachePath, JSON.stringify(broken), 'utf8')
       const b6 = createBridge({ port: 8834, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 0 })
       bridges.push(b6)
-      assert.equal('strengths' in b6.state.models[0], false, '旧缓存里的档位字段应被丢弃')
+      assert.deepEqual(b6.state.models[0].strengths, ['off', 'high'], '缓存里的声明应保留并过滤非法值')
       assert.equal('known' in b6.state.models[0], false, '旧缓存里的 known 字段应被丢弃')
       assert.equal(b6.state.models[0].context, 1024, '拉取信息里的上下文应保留')
-      console.log('· 模型缓存：旧的档位字段被丢弃')
+      console.log('· 模型缓存：档位声明保留并过滤非法值')
     }
   }
 
@@ -435,6 +435,7 @@ try {
     const b7 = createBridge({ port: 8835, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 0, modelCache: cachePath })
     assert.equal(b7.state.modelsSource, 'cache')
     assert.equal(b7.state.models[0].maxOutput, 65536, '缓存里的 maxOutput 应原样保留')
+    assert.deepEqual(b7.state.models[0].strengths, [], '旧缓存没有档位声明时按空声明处理，不补默认档')
     console.log('· 模型缓存：maxOutput 原样保留')
   }
 
@@ -604,7 +605,7 @@ try {
     console.log('· 流式出错：不补 finish / [DONE]，也不洗白自检失败')
   }
 
-  console.log('\n✅ 回归通过：额度容错 / 状态条 / 统一档位 / 工具调用 / 413 / 签到 / 缓存 / 凭证 / max_tokens / 图片 / CRLF / 心跳 / 401 自救 / 自动重连 / 换账号清旧状态 / 流式失败收尾')
+  console.log('\n✅ 回归通过：额度容错 / 状态条 / 网关声明档位 / 工具调用 / 413 / 签到 / 缓存 / 凭证 / max_tokens / 图片 / CRLF / 心跳 / 401 自救 / 自动重连 / 换账号清旧状态 / 流式失败收尾')
 } finally {
   for (const dispose of disposers) {
     try {
