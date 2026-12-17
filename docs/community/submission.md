@@ -1,7 +1,7 @@
 # 社区上架清单（提交用）
 
-仓库：`dshgo-connect-madao`（GitHub `v0.3.3`）
-包：`dshgo-connect-madao@0.3.3`（npm latest）
+仓库：`dshgo-connect-madao`（当前源码 `0.4.0`，待发布）
+包：`dshgo-connect-madao@0.3.3`（npm latest；以下为 0.3.3 发布记录）
 
 ## 0. 前置
 

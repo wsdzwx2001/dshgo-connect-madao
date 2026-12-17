@@ -19,7 +19,7 @@ npm pack               # → dshgo-connect-madao-<version>.tgz
 发布前至少跑一遍：
 
 ```sh
-npm test               # efforts / security / e2e / ui / bootstrap / fixes 六个回归
+npm test               # efforts / security / e2e / ui / bootstrap / fixes / auto-checkin 七个回归
 node ~/.dsh/skills/dsh-go-plugin/kit/bin/check.mjs . --load   # App 侧清单与视图
 ```
 

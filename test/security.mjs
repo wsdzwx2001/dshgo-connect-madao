@@ -84,13 +84,13 @@ try {
   r = await fetch(url('/v1/chat/completions'), { method: 'OPTIONS', headers: { origin: 'https://evil.example' } })
   assert.equal(r.status, 403)
 
-  // 7. 缺 context / 非法 strengths 不应写坏 provider
+  // 7. 缺 context 的模型跳过；模型信息完全来自拉取，不再带预置档位数据
   mock.control.badModels = true
   mock.control.badStrengths = true
   const cleaned = await bridge.syncModels()
   assert.equal(cleaned.ok, true)
   assert.equal(bridge.state.models.some((m) => m.id === 'mock-bad-context'), false, '缺 context 的模型应被跳过')
-  assert.deepEqual(bridge.state.models.find((m) => m.id === 'mock-pro')?.strengths, ['high'])
+  assert.equal('strengths' in bridge.state.models.find((m) => m.id === 'mock-pro'), false, '不应再保存预置档位字段')
   mock.control.badModels = false
   mock.control.badStrengths = false
 

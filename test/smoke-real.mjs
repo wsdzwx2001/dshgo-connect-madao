@@ -1,5 +1,5 @@
 // 真实网关冒烟（只读）：验证凭证 → 密钥协商 → 模型清单 → 额度 → 签到，并列出每个模型
-// 实际会写进 provider 的思考档位。**不发对话、不花额度**，用备用端口，不碰正在跑的桥。
+// 实际会写进 provider 的思考档位（所有模型统一四档）。**不发对话、不花额度**，用备用端口，不碰正在跑的桥。
 //
 //   node test/smoke-real.mjs                  # 用 ~/.config 或 MADAO_* 环境变量里的凭证
 //   MADAO_SMOKE_PORT=8767 node test/smoke-real.mjs
@@ -8,7 +8,7 @@
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createBridge } from '../lib/bridge.js'
-import { effortsFor, effortsSource } from '../lib/efforts.js'
+import { describeEfforts, effortsFor } from '../lib/efforts.js'
 
 const port = Number(process.env.MADAO_SMOKE_PORT ?? 8767)
 const bridge = createBridge({
@@ -46,17 +46,11 @@ async function run() {
   console.log(`心跳失败 ${status.heartbeatFailures} · 自检 ${test.ok ? '通过' : '失败'}${test.warn ? '（软步骤有异常）' : ''}`)
   console.log(`自检步骤：${steps}`)
   console.log('')
-  console.log('模型'.padEnd(26) + '来源'.padEnd(9) + '网关声明'.padEnd(22) + '最终档位')
+  console.log('模型'.padEnd(26) + '上下文'.padEnd(12) + '输出上限'.padEnd(10) + '图片'.padEnd(6) + '统一档位')
   for (const m of bridge.state.models) {
-    const efforts = effortsFor(m.id, m.strengths, m.known)
-    const source = effortsSource(m.id)
-    console.log(`${m.id.padEnd(26)}${source.padEnd(9)}${JSON.stringify(m.strengths).padEnd(22)}${JSON.stringify(efforts)}`)
-    // 兜底清单里的模型必须有规则，否则档位会随网关声明漂移
-    if (source === 'gateway') {
-      console.error(`❌ ${m.id} 没有内置规则（档位会随网关声明漂移）`)
-      code = 1
-    }
+    console.log(`${m.id.padEnd(26)}${String(m.context).padEnd(12)}${String(m.maxOutput).padEnd(10)}${(m.images ? '是' : '否').padEnd(6)}${JSON.stringify(effortsFor())}`)
   }
+  console.log(`档位说明：${describeEfforts()}（所有模型一致）`)
   console.log('')
   if (code === 0) console.log('✅ 真实网关只读冒烟通过（未发对话、未花额度）')
   return code

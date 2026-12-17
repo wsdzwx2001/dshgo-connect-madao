@@ -97,7 +97,7 @@ const pullData = (panels, id) =>
   })
 
 try {
-  // ── 1. 未配置凭证：兜底清单不给改，也不写 provider ──────────────
+  // ── 1. 未配置凭证：没有内置清单，没有模型可改，也不写 provider ──
   {
     const editor = makeEditor()
     const { panels, dshGo } = panelsOf()
@@ -105,13 +105,11 @@ try {
     bridges.push(bridge)
     const panel = panels.get('madao')
     const view = panel.view({}, { locale: 'zh-CN' })
-    assert.ok(view.children.at(-1).items.length > 1, '未配置时展示兜底模型')
-    const row = view.children.at(-1).items[0]
-    const out = await panel.actions[row.action]()
-    assert.match(out.toast, /先填凭证/, '未配置凭证时应拒绝调整模型')
+    assert.equal(view.children.at(-1).items.length, 0, '未配置、未拉取时不应展示内置模型')
+    assert.equal(Object.keys(panel.actions).some((key) => key.startsWith('model:')), false, '没有拉取清单时不应有模型开关')
     await wait(600)
     assert.equal(editor.edits.length, 0, '未配置凭证时不应写 provider')
-    console.log('· 未配置凭证：不写 provider，模型开关被拦住')
+    console.log('· 未配置凭证：无内置模型、不写 provider')
   }
 
   // 环境变量凭证：跳过 IAM，直接当临时令牌用
@@ -313,9 +311,9 @@ try {
         body: JSON.stringify(body),
       })
     await (await call({ model: 'mock-fast', stream: false, messages: [{ role: 'user', content: 'hi' }] })).text()
-    assert.equal(upstream(), 32768, '不传时应按模型上限（mock-fast 声明 65536，但上限 32768）')
+    assert.equal(upstream(), 65536, '不传时应按拉取到的模型上限（mock-fast 声明 65536）')
     await (await call({ model: 'mock-fast', stream: false, max_tokens: 999999, messages: [{ role: 'user', content: 'hi' }] })).text()
-    assert.equal(upstream(), 32768, '超过模型上限应压回上限')
+    assert.equal(upstream(), 65536, '超过模型上限应压回拉取到的上限')
     await (await call({ model: 'mock-fast', stream: false, max_tokens: 512, messages: [{ role: 'user', content: 'hi' }] })).text()
     assert.equal(upstream(), 512, '小于上限时保持客户端给的值')
     console.log('· max_tokens：不传按模型上限、超限压回')
@@ -411,7 +409,7 @@ try {
     console.log('· 临时令牌过期：自动换 STS')
   }
 
-  // ── 18. 缓存里的非法档位被过滤（否则整段 llm-pi-ai 配置会校验失败）──
+  // ── 18. 旧缓存里的档位字段不再使用（档位统一由默认四档给出）──
   {
     msync: {
       const cachePath = `${HOME}/.config/dshgo-connect-madao/models-cache.json`
@@ -419,12 +417,14 @@ try {
       writeFileSync(cachePath, JSON.stringify(broken), 'utf8')
       const b6 = createBridge({ port: 8834, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 0 })
       bridges.push(b6)
-      assert.deepEqual(b6.state.models[0].strengths, ['high'], '非法档位应从缓存里滤掉')
-      console.log('· 模型缓存：非法档位被过滤')
+      assert.equal('strengths' in b6.state.models[0], false, '旧缓存里的档位字段应被丢弃')
+      assert.equal('known' in b6.state.models[0], false, '旧缓存里的 known 字段应被丢弃')
+      assert.equal(b6.state.models[0].context, 1024, '拉取信息里的上下文应保留')
+      console.log('· 模型缓存：旧的档位字段被丢弃')
     }
   }
 
-  // ── 19. 旧缓存里的 maxOutput 超上限：读进来就压回，别绕过 max_tokens 收敛 ──
+  // ── 19. 缓存里的 maxOutput 原样保留（来自拉取信息）──
   {
     const cachePath = `${HOME}/.config/dshgo-connect-madao/models-cache-legacy.json`
     writeFileSync(
@@ -434,8 +434,8 @@ try {
     )
     const b7 = createBridge({ port: 8835, gateway: `http://127.0.0.1:${MOCK}`, refreshMs: 0, modelCache: cachePath })
     assert.equal(b7.state.modelsSource, 'cache')
-    assert.equal(b7.state.models[0].maxOutput, 32768, '旧缓存里的 65536 应压回上限')
-    console.log('· 模型缓存：旧缓存里的超大 maxOutput 被压回上限')
+    assert.equal(b7.state.models[0].maxOutput, 65536, '缓存里的 maxOutput 应原样保留')
+    console.log('· 模型缓存：maxOutput 原样保留')
   }
 
   // ── 20. 流式续传帧没 index：桥接要补上，别让客户端拆成两个调用 ──
@@ -604,7 +604,7 @@ try {
     console.log('· 流式出错：不补 finish / [DONE]，也不洗白自检失败')
   }
 
-  console.log('\n✅ 回归通过：额度容错 / 状态条 / 档位规则 / 工具调用 / 413 / 签到 / 缓存 / 凭证 / max_tokens / 图片 / CRLF / 心跳 / 401 自救 / 自动重连 / 换账号清旧状态 / 流式失败收尾')
+  console.log('\n✅ 回归通过：额度容错 / 状态条 / 统一档位 / 工具调用 / 413 / 签到 / 缓存 / 凭证 / max_tokens / 图片 / CRLF / 心跳 / 401 自救 / 自动重连 / 换账号清旧状态 / 流式失败收尾')
 } finally {
   for (const dispose of disposers) {
     try {

@@ -6,15 +6,15 @@
 
 ## 能做什么
 
-- **12 个可用模型**：GLM-5.2 / GLM-5.3 / GLM-5.3-Flash / GLM-5.2-ArkTS-SPARK /
-  DeepSeek-V4.1-Flash（含 1017）/ Kimi-K3 / Kimi-K3.1-Pro / OpenPangu 2.0、2.1 / 智速模式
+- **模型清单实时拉取**：模型、上下文窗口、输出上限、图片能力、倍率都来自网关，插件不内置模型预设
 - **完整协议**：SDK-HMAC-SHA256 签名、P-256 密钥协商、SM4-GCM 加解密、SSE 逐片解密
 - **流式 / 非流式、工具调用、图片、思考强度、usage（含缓存命中）** 全部透传
 - **额度自动刷新**：每 15 秒一次，对话结束也会刷新；额度接口报错只影响这一块，不影响对话，并会退避重试
 - **断线自愈**：握手失败自动退避重连，令牌过期（含没有到期时间的临时令牌）自动换 STS，不用重填凭证
 - **每日签到**：默认自动领取（连上后与每 5 分钟检查，跨天自动补领），面板可关；关掉后仍可手动领取
-- **逐模型开关**：点模型行即可启用 / 停用，停用的模型从模型选择器消失
-- **思考档位由内置规则决定**：当前 12 个模型的档位全部写死在规则表里（glm-5.3 系列不给「关闭思考」，openpangu / 智速模式无思考档，deepseek / kimi 四档齐全）；网关以后新增的模型先按声明走、再退默认「不思考 / 高 / 最高」。不需要人工调档
+- **逐模型开关**：拉到的模型默认全部关闭；点模型行手动启用，停用的模型从模型选择器消失，
+  全部停用时移除 provider
+- **思考档位统一四档**：所有模型都是「不思考 / 低 / 高 / 最高」，不再按模型写规则或依赖网关声明
 
 ## 安装
 
@@ -43,7 +43,7 @@ dsh plugin --profile web add ./dshgo-connect-madao-0.1.6.tgz
 | 内容 | 位置 |
 |---|---|
 | 凭证 | `~/.config/dshgo-connect-madao/credentials.json`（0600） |
-| 模型开关 | `~/.config/dshgo-connect-madao/models.json`（思考档位不再存这里） |
+| 模型开关 | `~/.config/dshgo-connect-madao/models.json`（`enabled` 白名单，默认空 = 全部关闭） |
 | 自动签到等设置 | `~/.config/dshgo-connect-madao/settings.json`（0600） |
 | 上次同步的模型清单 | `~/.config/dshgo-connect-madao/models-cache.json` |
 | 桥接 | `http://127.0.0.1:8766/v1` |

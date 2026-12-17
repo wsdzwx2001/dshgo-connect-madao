@@ -108,7 +108,7 @@ try {
   assert.equal(empty.statusText, '未配置凭证')
   assert.equal(empty.source, '未配置')
   assert.equal(empty.remain, '-')
-  assert.ok(panel.view({}, { locale: 'zh-CN' }).children.at(-1).items.length >= 1, '模型清单要有兜底项')
+  assert.equal(panel.view({}, { locale: 'zh-CN' }).children.at(-1).items.length, 0, '未拉取模型时不应有内置模型行')
   assert.equal(edits.length, 0, '启动阶段不应写 provider（避免 HMR nested）')
 
   // 自检失败 / 凭证错误 / 端口占用都应如实显示
@@ -156,36 +156,59 @@ try {
   assert.match(emitted.text, /^码道 可签到( · 剩 380)?$/, JSON.stringify(emitted))
   assert.equal(emitted.tone, 'info')
 
-  // provider 已写进 llm-pi-ai：原有自定义 provider 保留，码道模型来自网关
-  assert.ok(edits.length >= 1, '应写过 provider 配置')
-  const providers = edits.at(-1).providers
-  assert.equal(providers['custom-x'].displayName, '自定义')
-  assert.equal(providers['madao-go'].baseURL, 'http://127.0.0.1:8796/v1')
-  assert.equal(providers['madao-go'].models.length, 2)
-  assert.equal(providers['madao-go'].models[1].reasoningEfforts.high, 'high')
-  assert.equal(providers['madao-go'].models[1].reasoningEfforts.off, 'none', 'off 要发 reasoning_effort:none')
-
-  // 模型开关：点行停用 / 启用，provider 跟着变，至少留一个
+  // 模型默认全部关闭：拉到了清单但不写 provider，需要手动启用
+  assert.equal(edits.length, 0, '默认全部关闭时不应写 provider')
   const viewNow = () => panel.view({}, { locale: 'zh-CN', protocol: 1 })
   let rows = viewNow().children.at(-1).items
   assert.equal(rows.length, 2)
-  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).trailing, '已启用')
+  assert.ok(rows.every((r) => r.trailing === '已停用'), '新拉到的模型默认全部停用')
+  assert.ok(rows.every((r) => r.tone === 'warn'), '已停用应使用橙色语义警告色')
   const act = (id) => panel.actions[`model:${id}`]
+  const modelPrefsPath = `${FAKE_HOME}/.config/dshgo-connect-madao/models.json`
+  const EXPECTED_EFFORTS = { off: 'none', low: 'low', high: 'high', max: 'max' }
+
+  // 启用 mock-fast：provider 只出现这一个模型，档位统一四档
   let tr = await act('mock-fast')()
+  assert.match(tr.toast, /已启用 Mock-Fast/)
+  await wait(700)
+  assert.equal(edits.at(-1).providers['madao-go'].models.length, 1)
+  assert.deepEqual(edits.at(-1).providers['madao-go'].models[0].reasoningEfforts, EXPECTED_EFFORTS)
+  assert.deepEqual(JSON.parse(readFileSync(modelPrefsPath, 'utf8')), { enabled: ['mock-fast'] })
+  rows = viewNow().children.at(-1).items
+  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).trailing, '已启用')
+  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).tone, 'good')
+  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-pro')).trailing, '已停用')
+
+  // 两个都启用：provider 保留原有自定义 provider，码道模型来自网关
+  tr = await act('mock-pro')()
+  assert.match(tr.toast, /已启用 Mock-Pro/)
+  await wait(700)
+  assert.equal(edits.at(-1).providers['madao-go'].models.length, 2)
+  assert.deepEqual(edits.at(-1).providers['madao-go'].models.map((m) => m.reasoningEfforts), [EXPECTED_EFFORTS, EXPECTED_EFFORTS])
+  const providers = edits.at(-1).providers
+  assert.equal(providers['custom-x'].displayName, '自定义')
+  assert.equal(providers['madao-go'].baseURL, 'http://127.0.0.1:8796/v1')
+  assert.deepEqual(JSON.parse(readFileSync(modelPrefsPath, 'utf8')), { enabled: ['mock-fast', 'mock-pro'] })
+
+  // 停用 mock-fast 再停用 mock-pro：没有启用模型时 provider 应从 profile 移除
+  tr = await act('mock-fast')()
   assert.match(tr.toast, /已停用 Mock-Fast/)
   await wait(700)
   assert.equal(edits.at(-1).providers['madao-go'].models.length, 1)
-  assert.deepEqual(JSON.parse(readFileSync(`${FAKE_HOME}/.config/dshgo-connect-madao/models.json`, 'utf8')).disabled, ['mock-fast'])
-  rows = viewNow().children.at(-1).items
-  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).trailing, '已停用')
-  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-fast')).tone, 'warn', '已停用应使用橙色语义警告色')
-  assert.equal(rows.find((r) => r.subtitle.startsWith('mock-pro')).tone, 'good')
-  assert.match(await (async () => (await act('mock-pro')()).toast)(), /至少留一个/)
+  tr = await act('mock-pro')()
+  assert.match(tr.toast, /已停用 Mock-Pro/)
+  await wait(700)
+  assert.equal(edits.at(-1).providers['madao-go'], undefined, '全部停用后 provider 应被移除')
+  assert.deepEqual(JSON.parse(readFileSync(modelPrefsPath, 'utf8')), { enabled: [] })
+
+  // 恢复两个都启用，供后面继续测试
   tr = await act('mock-fast')()
   assert.match(tr.toast, /已启用 Mock-Fast/)
+  tr = await act('mock-pro')()
+  assert.match(tr.toast, /已启用 Mock-Pro/)
   await wait(700)
   assert.equal(edits.at(-1).providers['madao-go'].models.length, 2)
-  console.log('模型开关：停用/启用/至少留一个 都正常')
+  console.log('模型开关：默认全部停用 / 启用后写 provider / 全部停用后移除 provider')
 
   // 签到：可领 → 成功 → 再签提示已签
   let out = await runAction(panel.actions.checkin())
@@ -229,9 +252,9 @@ try {
   assert.ok(bridge.state.noOff.has('mock-fast'), '本次运行内应记住该模型关不掉思考')
   await wait(700)
   const profileModels = edits.at(-1).providers['madao-go'].models
-  // 档位由规则表决定，不再因为运行时"学到的"结果改 provider
-  assert.deepEqual(profileModels.find((m) => m.id === 'mock-pro')?.reasoningEfforts, { off: 'none', high: 'high', max: 'max' })
-  assert.deepEqual(profileModels.find((m) => m.id === 'mock-fast')?.reasoningEfforts, { off: 'none', high: 'high', max: 'max' }, '判断不了的模型按默认三档')
+  // 档位统一四档，不因为运行时"学到的"结果改 provider
+  assert.deepEqual(profileModels.find((m) => m.id === 'mock-pro')?.reasoningEfforts, EXPECTED_EFFORTS)
+  assert.deepEqual(profileModels.find((m) => m.id === 'mock-fast')?.reasoningEfforts, EXPECTED_EFFORTS, '所有模型统一四档')
   // 已知关不掉之后，同一次运行里不再发 none 去撞网关：上游只该收到 1 次
   mock.seen.length = 0
   const offAgain = await fetch('http://127.0.0.1:8796/v1/chat/completions', {

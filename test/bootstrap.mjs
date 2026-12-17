@@ -1,7 +1,7 @@
 // 回归：启动阶段不写 provider；等 App 的 strip 请求到来后，再由 host 上下文补写一次，
 // 这样既有升级迁移（off:null → off:none），又不会撞上 apply 的 HMR 事务。
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { startMock } from './mock-gateway.mjs'
 
 const HOME = '/tmp/bootstrap-madao'
@@ -11,6 +11,9 @@ process.env.HOME = HOME
 process.env.MADAO_AK = 'TESTAKTESTAKTESTAK00'
 process.env.MADAO_SK = 'testSKtestSKtestSKtestSKtestSKtestSK00'
 process.env.MADAO_SECURITY_TOKEN = 'test-security-token'
+// 模型默认全部关闭；这套用例预先启用两个模型，验证启动补写 provider。
+mkdirSync(`${HOME}/.config/dshgo-connect-madao`, { recursive: true })
+writeFileSync(`${HOME}/.config/dshgo-connect-madao/models.json`, JSON.stringify({ enabled: ['mock-fast', 'mock-pro'] }))
 
 const mock = await startMock(8805)
 const edits = []
@@ -62,11 +65,10 @@ try {
   assert.ok(edits.length > 0, 'HMR 结束后应自动补写 provider（不依赖 strip）')
   const profile = edits.at(-1).providers['madao-go']
   assert.equal(profile.models.length, 2)
-  // 网关声明了 high/max 的模型：规则表允许 off，于是三档齐全
-  assert.deepEqual(profile.models.find((m) => m.id === 'mock-pro').reasoningEfforts, { off: 'none', high: 'high', max: 'max' })
-  // 网关完全没声明档位的模型（判断不了）：按默认三档，不再写 false
-  assert.deepEqual(profile.models.find((m) => m.id === 'mock-fast').reasoningEfforts, { off: 'none', high: 'high', max: 'max' })
-  console.log('\n✅ 启动迁移回归通过：HMR 中跳过；HMR 结束后自动补写，档位按规则表')
+  // 所有模型统一四档：不思考 / 低 / 高 / 最高
+  assert.deepEqual(profile.models.find((m) => m.id === 'mock-pro').reasoningEfforts, { off: 'none', low: 'low', high: 'high', max: 'max' })
+  assert.deepEqual(profile.models.find((m) => m.id === 'mock-fast').reasoningEfforts, { off: 'none', low: 'low', high: 'high', max: 'max' })
+  console.log('\n✅ 启动迁移回归通过：HMR 中跳过；HMR 结束后自动补写，档位统一四档')
 } finally {
   for (const dispose of disposers) {
     try {
