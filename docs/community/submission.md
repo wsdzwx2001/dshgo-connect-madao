@@ -1,17 +1,17 @@
 # 社区上架清单（提交用）
 
-仓库：`dshgo-connect-madao`（当前源码 `0.4.1`，待发布）
-包：`dshgo-connect-madao@0.3.3`（npm latest；以下为 0.3.3 发布记录）
+仓库：`dshgo-connect-madao`（GitHub `v0.4.1`）
+包：`dshgo-connect-madao@0.4.1`（npm latest）
 
 ## 0. 前置
 
 - [x] GitHub 仓库创建（public）
 - [x] `package.json` 补 `repository` / `homepage` / `bugs`
 - [x] `git push origin main --tags`
-- [x] `git tag -a v0.3.3` + `git push origin main --tags`
-- [x] `npm publish`（0.3.3，latest）
-- [x] GitHub Release `v0.3.3`（正文取自 CHANGELOG；**不附 tgz**，npm 是唯一权威来源）
-- [x] 市场索引追加 0.3.3 与发布时间戳
+- [x] `git tag -a v0.4.1` + `git push origin main --tags`
+- [x] `npm publish`（0.4.1，latest）
+- [x] GitHub Release `v0.4.1`（正文取自 CHANGELOG；**不附 tgz**，npm 是唯一权威来源）
+- [x] 市场索引追加 0.4.1 与发布时间戳
 
 ## 1. GitHub 仓库设置
 
