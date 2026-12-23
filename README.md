@@ -1,6 +1,6 @@
 # dshgo-connect-madao
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 把华为云 **码道（CodeArts Agent）** 接入 dsh-go：本机 OpenAI 兼容桥 + 原生状态条 / 面板。
 需要 DSH 0.2.x / 0.3.x（≥ 0.2.1-rc.2，< 0.4.0）。
@@ -35,6 +35,4 @@ dsh plugin --profile web add ./dshgo-connect-madao  # 本地目录
 
 ## 许可
 
-本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc/blob/main/LICENSE)：
-对除 Anthropic, PBC 及其关联方以外的所有人提供 MIT 式许可。该许可证属于 source-available，
-不是 OSI 认可的开源许可证。
+本项目采用 [MIT 许可证](LICENSE)。
