@@ -64,4 +64,4 @@ dsh plugin --profile web add ./dshgo-connect-madao-0.1.6.tgz
 
 ## 许可
 
-MIT
+[MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
